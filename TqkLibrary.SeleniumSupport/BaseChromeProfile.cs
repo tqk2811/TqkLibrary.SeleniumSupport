@@ -42,12 +42,20 @@ namespace TqkLibrary.SeleniumSupport
         /// </summary>
         public bool IsOpenChrome
         {
-            get { return ChromeDriver != null || (_process != null && !_process.HasExited); }
+            get { return ChromeDriver != null || IsProcessAlive(_process); }
         }
         /// <summary>
-        /// 
+        ///
         /// </summary>
-        public bool IsOpenProcess { get { return IsOpenChrome && _process != null; } }
+        public bool IsOpenProcess { get { return IsProcessAlive(_process); } }
+
+        //takes a snapshot so a concurrent detach (Process_Exited/CloseChromeAsync) cannot cause NRE
+        static bool IsProcessAlive(Process? process)
+        {
+            if (process is null) return false;
+            try { return !process.HasExited; }
+            catch (InvalidOperationException) { return false; }//disposed or not associated
+        }
 
         /// <summary>
         /// 
