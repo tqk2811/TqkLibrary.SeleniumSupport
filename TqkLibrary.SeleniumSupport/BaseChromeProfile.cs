@@ -316,57 +316,68 @@ namespace TqkLibrary.SeleniumSupport
             if (IsOpenChrome)
             {
                 Process? process = DetachProcess();
-                if (process is not null)
+                //raise StateChange exactly once: only if this call actually closed something
+                //(Process_Exited raises it itself when it wins the detach race)
+                bool raiseStateChange = false;
+                try
                 {
-                    //not disposed here: the caller of OpenChromeWithoutSelenium owns the process
-                    TaskCompletionSource<object?> exited = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
-                    EventHandler onExited = (s, e) => exited.TrySetResult(null);
-                    process.Exited += onExited;
-                    try
+                    if (process is not null)
                     {
-                        if (!IsProcessAlive(process)) exited.TrySetResult(null);
-                        if (!exited.Task.IsCompleted)
-                        {
-                            //soft close first, kill if it does not exit within 5s (or on cancel)
-                            try { RequestCloseProcessWindows(process); } catch { }
-                            if (!await WaitTaskAsync(exited.Task, _closeWaitMilliseconds, cancellationToken).ConfigureAwait(false))
-                            {
-                                try { process.Kill(); } catch { }
-                                //bounded wait after kill: Kill may fail (access denied...) and the process may never exit
-                                if (!await WaitTaskAsync(exited.Task, _closeWaitMilliseconds, cancellationToken).ConfigureAwait(false))
-                                    cancellationToken.ThrowIfCancellationRequested();//otherwise give up waiting silently
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        process.Exited -= onExited;
-                    }
-                }
-                else
-                {
-                    if (ChromeDriver is not null)
-                    {
+                        raiseStateChange = true;
+                        //not disposed here: the caller of OpenChromeWithoutSelenium owns the process
+                        TaskCompletionSource<object?> exited = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
+                        EventHandler onExited = (s, e) => exited.TrySetResult(null);
+                        process.Exited += onExited;
                         try
                         {
-                            var handlers = ChromeDriver.WindowHandles;
-                            foreach (var item in handlers)
+                            if (!IsProcessAlive(process)) exited.TrySetResult(null);
+                            if (!exited.Task.IsCompleted)
                             {
-                                ChromeDriver.SwitchTo().Window(item);
-                                ChromeDriver.Close();
+                                //soft close first, kill if it does not exit within 5s (or on cancel)
+                                try { RequestCloseProcessWindows(process); } catch { }
+                                if (!await WaitTaskAsync(exited.Task, _closeWaitMilliseconds, cancellationToken).ConfigureAwait(false))
+                                {
+                                    try { process.Kill(); } catch { }
+                                    //bounded wait after kill: Kill may fail (access denied...) and the process may never exit
+                                    if (!await WaitTaskAsync(exited.Task, _closeWaitMilliseconds, cancellationToken).ConfigureAwait(false))
+                                        cancellationToken.ThrowIfCancellationRequested();//otherwise give up waiting silently
+                                }
                             }
                         }
-                        catch (Exception) { }
+                        finally
+                        {
+                            process.Exited -= onExited;
+                        }
                     }
-                    ChromeDriver?.Quit();
-                    ChromeDriver = null;
-                    _service?.Dispose();
-                    _service = null;
-                    Task? task = _remoteChromeProcess?.CloseChromeAsync(cancellationToken);
-                    if (task is not null) await task;
-                    _remoteChromeProcess = null;
+                    else
+                    {
+                        raiseStateChange = ChromeDriver is not null || _service is not null || _remoteChromeProcess is not null;
+                        if (ChromeDriver is not null)
+                        {
+                            try
+                            {
+                                var handlers = ChromeDriver.WindowHandles;
+                                foreach (var item in handlers)
+                                {
+                                    ChromeDriver.SwitchTo().Window(item);
+                                    ChromeDriver.Close();
+                                }
+                            }
+                            catch (Exception) { }
+                        }
+                        ChromeDriver?.Quit();
+                        ChromeDriver = null;
+                        _service?.Dispose();
+                        _service = null;
+                        Task? task = _remoteChromeProcess?.CloseChromeAsync(cancellationToken);
+                        if (task is not null) await task;
+                        _remoteChromeProcess = null;
+                    }
                 }
-                StateChange?.Invoke(IsOpenChrome);
+                finally
+                {
+                    if (raiseStateChange) StateChange?.Invoke(IsOpenChrome);
+                }
             }
         }
 
