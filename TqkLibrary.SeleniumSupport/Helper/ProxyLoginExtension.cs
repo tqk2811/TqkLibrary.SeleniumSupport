@@ -24,10 +24,10 @@ namespace TqkLibrary.SeleniumSupport
             //if (string.IsNullOrEmpty(password)) throw new ArgumentNullException(nameof(password));
 
             string background_ = Resource.ProxyLogin_Ext_background
-                .Replace("{host}", host)
+                .Replace("{host}", EscapeJsString(host))
                 .Replace("{port}", port.ToString())
-                .Replace("{username}", username ?? string.Empty)
-                .Replace("{password}", password ?? string.Empty);
+                .Replace("{username}", EscapeJsString(username))
+                .Replace("{password}", EscapeJsString(password));
 
             if (isPacked)
             {
@@ -48,7 +48,7 @@ namespace TqkLibrary.SeleniumSupport
             }
             else
             {
-                if (Directory.Exists(path)) try { Directory.Delete(path); } catch { }
+                if (Directory.Exists(path)) try { Directory.Delete(path, true); } catch { }
                 Directory.CreateDirectory(path);
 
                 File.WriteAllText(Path.Combine(path, "background.js"), background_);
@@ -57,11 +57,21 @@ namespace TqkLibrary.SeleniumSupport
         }
 
         /// <summary>
+        /// Escape a value for use inside a double-quoted JavaScript string literal in the extension templates
+        /// (a password containing " or \ would otherwise break or inject into the script).
+        /// </summary>
+        internal static string EscapeJsString(string? value)
+        {
+            string json = Newtonsoft.Json.JsonConvert.ToString(value ?? string.Empty);
+            return json.Substring(1, json.Length - 2);
+        }
+
+        /// <summary>
         /// 
         /// </summary>
         /// <exception cref="ArgumentNullException"></exception>
         public static void GenerateExtension(string filepath, string host, int port, string? username = null, string? password = null, bool isPacked = true)
-          => GenerateExtension(filepath, host, port.ToString(), username, password, isPacked);
+          => GenerateExtension(filepath, host, port.ToString(System.Globalization.CultureInfo.InvariantCulture), username, password, isPacked);
 
         /// <summary>
         /// 
@@ -89,6 +99,6 @@ namespace TqkLibrary.SeleniumSupport
         /// <param name="password"></param>
         /// <exception cref="ArgumentNullException"></exception>
         public static void AddProxyLoginExtension(this ChromeOptions chromeOptions, string filepath, string host, int port, string? username = null, string? password = null)
-            => AddProxyLoginExtension(chromeOptions, filepath, host, port.ToString(), username, password);
+            => AddProxyLoginExtension(chromeOptions, filepath, host, port.ToString(System.Globalization.CultureInfo.InvariantCulture), username, password);
     }
 }

@@ -25,22 +25,22 @@ namespace TqkLibrary.SeleniumSupport
         public static void GenerateExtension(string dirPath, string email, string pass, string recovery, int timeout = 60000, int intervalTime = 500)
         {
             string inject_ = Resource.GoogleLogin_Ext_inject
-              .Replace("{email}", email)
-              .Replace("{pass}", pass)
-              .Replace("{recovery}", recovery)
-              .Replace("{timeout}", timeout.ToString())
-              .Replace("{intervalTime}", intervalTime.ToString());
-            if (Directory.Exists(dirPath)) try { Directory.Delete(dirPath); } catch { }
+              .Replace("{email}", ProxyLoginExtension.EscapeJsString(email))
+              .Replace("{pass}", ProxyLoginExtension.EscapeJsString(pass))
+              .Replace("{recovery}", ProxyLoginExtension.EscapeJsString(recovery))
+              .Replace("{timeout}", timeout.ToString(System.Globalization.CultureInfo.InvariantCulture))
+              .Replace("{intervalTime}", intervalTime.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (Directory.Exists(dirPath)) try { Directory.Delete(dirPath, true); } catch { }
 
             var dirInfo = Directory.CreateDirectory(dirPath);
 
-            using StreamWriter manifet = new StreamWriter(dirInfo.FullName + "\\manifest.json");
+            using StreamWriter manifet = new StreamWriter(Path.Combine(dirInfo.FullName, "manifest.json"));
             manifet.Write(Resource.GoogleLogin_Ext_manifest);
 
-            using StreamWriter inject = new StreamWriter(dirInfo.FullName + "\\inject.js");
+            using StreamWriter inject = new StreamWriter(Path.Combine(dirInfo.FullName, "inject.js"));
             inject.Write(inject_);
 
-            using StreamWriter background = new StreamWriter(dirInfo.FullName + "\\background.js");
+            using StreamWriter background = new StreamWriter(Path.Combine(dirInfo.FullName, "background.js"));
             background.Write(Resource.GoogleLogin_Ext_background);
         }
     }
