@@ -55,7 +55,7 @@ namespace TqkLibrary.SeleniumSupport
             }
             else
             {
-                if (Directory.Exists(path)) try { Directory.Delete(path, true); } catch { }
+                //never delete the directory recursively (a wrong path would wipe user data): only our own files are (over)written
                 Directory.CreateDirectory(path);
 
                 File.WriteAllText(Path.Combine(path, "background.js"), background_);

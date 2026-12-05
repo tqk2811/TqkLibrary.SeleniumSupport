@@ -32,7 +32,7 @@ namespace TqkLibrary.SeleniumSupport
                 { "timeout", timeout.ToString(System.Globalization.CultureInfo.InvariantCulture) },
                 { "intervalTime", intervalTime.ToString(System.Globalization.CultureInfo.InvariantCulture) },
             });
-            if (Directory.Exists(dirPath)) try { Directory.Delete(dirPath, true); } catch { }
+            //never delete the directory recursively (a wrong path would wipe user data): only our own files are (over)written
 
             var dirInfo = Directory.CreateDirectory(dirPath);
 
