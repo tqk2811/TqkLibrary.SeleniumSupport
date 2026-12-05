@@ -7,13 +7,6 @@
 - Vì sao nên làm: đổi sang `Thread.Sleep`/`WaitHandle` sẽ bỏ qua override `DelayAsync` của lớp con (hành vi công khai) nên cần user quyết.
 - Ngày ghi: 2026-11-30.
 
-### [Thấp] `GetFreePort` có đua TOCTOU và vòng lặp không giới hạn
-
-- Vấn đề: chọn port ngẫu nhiên rồi chỉ kiểm danh sách listener; port có thể bị chiếm ngay sau khi trả về. Mỗi lần lặp gọi lại `GetActiveTcpListeners()`; seed `DateTime.Now.Millisecond` dễ trùng giữa các lần gọi gần nhau.
-- Vị trí: `TqkLibrary.SeleniumSupport/BaseChromeProfile.cs:435-452`.
-- Vì sao nên làm: bind `TcpListener(IPAddress.Loopback, 0)` để OS cấp port.
-- Ngày ghi: 2026-11-30.
-
 ### [Thấp] `ChromeDriverUpdater` chưa chặt chẽ
 
 - Vấn đề: `Directory.GetDirectories(folderLocation, ...)` ném `DirectoryNotFoundException` nếu thư mục chưa tồn tại (chưa tạo trước); `ReadAsStringAsync()` không nhận `cancellationToken`; `GetChromeVersionString` trên Linux/macOS `WaitForExit()` không timeout.

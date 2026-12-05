@@ -462,21 +462,17 @@ result.forEach(p => p.match(/.+_.+_(Array|Promise|Symbol)/ig) && delete window[p
         /// <returns></returns>
         public static int GetFreePort()
         {
-            bool IsFree(int port)
+            //let the OS pick a free port instead of guessing in a loop
+            System.Net.Sockets.TcpListener listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            try
             {
-                IPGlobalProperties properties = IPGlobalProperties.GetIPGlobalProperties();
-                IPEndPoint[] listeners = properties.GetActiveTcpListeners();
-                int[] openPorts = listeners.Select(item => item.Port).ToArray<int>();
-                return !openPorts.Contains(port);
+                return ((IPEndPoint)listener.LocalEndpoint).Port;
             }
-
-            int port = 0;
-            Random random = new Random(DateTime.Now.Millisecond);
-            do
+            finally
             {
-                port = random.Next(10000, 65535);
-            } while (!IsFree(port));
-            return port;
+                listener.Stop();
+            }
         }
     }
 }
