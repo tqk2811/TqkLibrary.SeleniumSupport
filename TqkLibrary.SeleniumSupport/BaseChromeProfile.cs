@@ -238,9 +238,30 @@ namespace TqkLibrary.SeleniumSupport
             return null;
         }
 
+        private readonly object _processLock = new object();
+
+        /// <summary>
+        /// Atomically detach the current process; the caller becomes its sole owner (must dispose it).
+        /// </summary>
+        private Process? DetachProcess(Process? expected = null)
+        {
+            lock (_processLock)
+            {
+                Process? process = _process;
+                if (process is null) return null;
+                if (expected is not null && !ReferenceEquals(process, expected)) return null;
+                _process = null;
+                process.Exited -= Process_Exited;
+                return process;
+            }
+        }
+
         private void Process_Exited(object? sender, EventArgs e)
         {
-            this._process = null;
+            //CloseChromeAsync may already own (and dispose) this process
+            Process? process = DetachProcess(sender as Process);
+            if (process is null) return;
+            process.Dispose();
             StateChange?.Invoke(IsOpenChrome);
         }
 
@@ -263,30 +284,32 @@ namespace TqkLibrary.SeleniumSupport
         {
             if (IsOpenChrome)
             {
-                bool callStateChange = true;
-                if (_process is not null)
+                Process? process = DetachProcess();
+                if (process is not null)
                 {
-                    if (_process.HasExited == false)
+                    try
                     {
-                        try { _process.Kill(); } catch { }
-                        callStateChange = false;
-                    }
-                    else
-                    {
-                        RequestCloseProcessWindows(_process);
-                        using CancellationTokenSource timeout = new CancellationTokenSource(5000);
-                        using var register = timeout.Token.Register(() => { try { _process?.Kill(); } catch { } });
+                        if (!process.HasExited)
+                        {
+                            //soft close first, kill if it does not exit within 5s (or on cancel)
+                            try { RequestCloseProcessWindows(process); } catch { }
+                            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                            timeout.CancelAfter(5000);
+                            using var register = timeout.Token.Register(() => { try { process.Kill(); } catch { } });
 #if NET5_0_OR_GREATER
-                        await _process.WaitForExitAsync();
+                            await process.WaitForExitAsync().ConfigureAwait(false);
 #else
-                        TaskCompletionSource<object?> tcs = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
-                        _process.Exited += (s, e) => tcs.TrySetResult(null);
-                        if (_process.HasExited) tcs.TrySetResult(null);
-                        await tcs.Task;
+                            TaskCompletionSource<object?> tcs = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
+                            process.Exited += (s, e) => tcs.TrySetResult(null);
+                            if (process.HasExited) tcs.TrySetResult(null);
+                            await tcs.Task.ConfigureAwait(false);
 #endif
+                        }
                     }
-                    _process.Dispose();
-                    _process = null;
+                    finally
+                    {
+                        process.Dispose();
+                    }
                 }
                 else
                 {
@@ -311,7 +334,7 @@ namespace TqkLibrary.SeleniumSupport
                     if (task is not null) await task;
                     _remoteChromeProcess = null;
                 }
-                if (callStateChange) StateChange?.Invoke(IsOpenChrome);
+                StateChange?.Invoke(IsOpenChrome);
             }
         }
 

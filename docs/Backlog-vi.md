@@ -1,19 +1,5 @@
 # Backlog
 
-### [Vừa] `CloseChromeAsync` đảo ngược nhánh đóng mềm / kill
-
-- Vấn đề: khi `_process.HasExited == false` (Chrome còn chạy) thì kill thẳng; còn khi process ĐÃ thoát thì lại gọi `RequestCloseProcessWindows` và chờ thoát. Kết quả là đường đóng mềm (WM_CLOSE của `WindowsChromeProfile`) không bao giờ được dùng cho process đang chạy, Chrome luôn bị kill (dễ hỏng profile, mất phiên/cookie chưa ghi).
-- Vị trí: `TqkLibrary.SeleniumSupport/BaseChromeProfile.cs:269-287`.
-- Vì sao nên làm: điều kiện bị đảo; cũng nên bỏ `callStateChange = false` phụ thuộc vào `Process_Exited`.
-- Ngày ghi: 2026-11-30.
-
-### [Vừa] Đua giữa `Process_Exited` và `CloseChromeAsync` gây `NullReferenceException`
-
-- Vấn đề: `Process_Exited` chạy trên thread pool và gán `_process = null`; `CloseChromeAsync` vừa `Kill()` xong lại dùng `_process.Dispose()` (và nhánh chờ dùng `_process.WaitForExitAsync()`), nên nếu event Exited chạy trước thì NRE. `Process_Exited` cũng không `Dispose` process nên rò handle khi Chrome tự thoát.
-- Vị trí: `TqkLibrary.SeleniumSupport/BaseChromeProfile.cs:241-245`, `TqkLibrary.SeleniumSupport/BaseChromeProfile.cs:267-289`.
-- Vì sao nên làm: chụp `_process` vào biến cục bộ (`Interlocked.Exchange`) trước khi thao tác, và dispose ở đúng một chỗ.
-- Ngày ghi: 2026-11-30.
-
 ### [Vừa] `TabSwitch.Dispose` đóng tab hiện tại thay vì tab nó mở
 
 - Vấn đề: `Dispose` chạy `window.close()` trên tab ĐANG được chọn, không kiểm có phải `NewWindowHandle` không. Code bên trong `using` lỡ chuyển sang tab khác thì tab đó bị đóng nhầm; biến `current` đọc xong không dùng. Nếu `SwitchTo().Window(OldWindowHandle)` ném (tab cũ đã đóng) thì exception thoát ra từ `Dispose`.
