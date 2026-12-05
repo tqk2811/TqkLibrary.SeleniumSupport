@@ -27,7 +27,8 @@ namespace TqkLibrary.SeleniumSupport.Helper.WaitHeplers
         internal Func<Task>? _WorkAsync = null;
         internal bool _IsThrow = false;
 
-        internal int GetTimeout { get { return _Timeout.HasValue ? _Timeout.Value : _waitHepler.DefaultTimeout; } }
+        //timeout <= 0 falls back to DefaultTimeout (as documented on WaitHelper.DefaultTimeout); CancellationTokenSource throws on negative values
+        internal int GetTimeout { get { return _Timeout.HasValue && _Timeout.Value > 0 ? _Timeout.Value : _waitHepler.DefaultTimeout; } }
         internal Func<Task>? GetWorkAsync { get { return _WorkAsync ?? _waitHepler._WorkAsync; } }
     }
 
