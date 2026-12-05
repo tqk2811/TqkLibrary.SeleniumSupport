@@ -218,30 +218,40 @@ namespace TqkLibrary.SeleniumSupport
         /// </summary>
         /// <param name="Arguments"></param>
         /// <param name="ChromePath"></param>
-        /// <returns></returns>
+        /// <returns>
+        /// The started Chrome process, or null if Chrome is already open.
+        /// The caller owns the returned <see cref="Process"/> and is responsible for disposing it;
+        /// this class never disposes it (it only stops tracking it when Chrome exits or is closed).
+        /// </returns>
         public virtual Process? OpenChromeWithoutSelenium(string Arguments, string? ChromePath = null)
         {
             if (!IsOpenChrome)
             {
-                _process = new Process();
+                Process process = new Process();
                 if (!File.Exists(ChromePath)) ChromePath = ChromeDriverUpdater.GetChromePath();
-                _process.StartInfo.FileName = ChromePath!;
-                _process.StartInfo.WorkingDirectory = new FileInfo(_process.StartInfo.FileName).Directory!.FullName;
-                _process.StartInfo.Arguments = Arguments;
-                _process.EnableRaisingEvents = true;
-                _process.Exited += Process_Exited;
-                try
+                process.StartInfo.FileName = ChromePath!;
+                process.StartInfo.WorkingDirectory = new FileInfo(process.StartInfo.FileName).Directory!.FullName;
+                process.StartInfo.Arguments = Arguments;
+                process.EnableRaisingEvents = true;
+                process.Exited += Process_Exited;
+                //hold the lock until StateChange(true) is raised so a Process_Exited firing right after Start
+                //cannot detach first and raise StateChange(false) before StateChange(true)
+                lock (_processLock)
                 {
-                    _process.Start();
+                    try
+                    {
+                        process.Start();
+                    }
+                    catch
+                    {
+                        process.Exited -= Process_Exited;
+                        process.Dispose();
+                        throw;
+                    }
+                    _process = process;
+                    StateChange?.Invoke(true);
                 }
-                catch
-                {
-                    _process.Dispose();
-                    _process = null;
-                    throw;
-                }
-                StateChange?.Invoke(IsOpenChrome);
-                return _process;
+                return process;
             }
             return null;
         }
@@ -249,7 +259,8 @@ namespace TqkLibrary.SeleniumSupport
         private readonly object _processLock = new object();
 
         /// <summary>
-        /// Atomically detach the current process; the caller becomes its sole owner (must dispose it).
+        /// Atomically detach the current process (stop tracking it). The process itself is owned by
+        /// whoever received it from <see cref="OpenChromeWithoutSelenium"/>, so it is not disposed here.
         /// </summary>
         private Process? DetachProcess(Process? expected = null)
         {
@@ -266,10 +277,9 @@ namespace TqkLibrary.SeleniumSupport
 
         private void Process_Exited(object? sender, EventArgs e)
         {
-            //CloseChromeAsync may already own (and dispose) this process
+            //CloseChromeAsync may already have detached this process; do not dispose: the caller of OpenChromeWithoutSelenium owns it
             Process? process = DetachProcess(sender as Process);
             if (process is null) return;
-            process.Dispose();
             StateChange?.Invoke(IsOpenChrome);
         }
 
@@ -295,7 +305,7 @@ namespace TqkLibrary.SeleniumSupport
                 Process? process = DetachProcess();
                 if (process is not null)
                 {
-                    try
+                    //not disposed here: the caller of OpenChromeWithoutSelenium owns the process
                     {
                         if (!process.HasExited)
                         {
@@ -313,10 +323,6 @@ namespace TqkLibrary.SeleniumSupport
                             await tcs.Task.ConfigureAwait(false);
 #endif
                         }
-                    }
-                    finally
-                    {
-                        process.Dispose();
                     }
                 }
                 else
