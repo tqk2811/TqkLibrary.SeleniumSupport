@@ -451,9 +451,15 @@ return results;
         /// <returns></returns>
         public static async Task<IWebElement?> TakeRandomAsync(this Task<ReadOnlyCollection<IWebElement>> t_webElements, Random? random = null)
         {
-            random = random ?? _random;
             var webElements = await t_webElements;
-            return webElements.Skip(random.Next(webElements.Count)).FirstOrDefault();
+            int index;
+            if (random is null)
+            {
+                //shared Random is not thread-safe on netstandard2.0
+                lock (_random) index = _random.Next(webElements.Count);
+            }
+            else index = random.Next(webElements.Count);
+            return webElements.Skip(index).FirstOrDefault();
         }
 
 

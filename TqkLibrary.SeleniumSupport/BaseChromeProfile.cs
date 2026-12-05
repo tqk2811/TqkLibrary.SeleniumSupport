@@ -343,12 +343,17 @@ namespace TqkLibrary.SeleniumSupport
         /// 
         /// </summary>
         protected static readonly Random rd = new Random();
+        //Random is not thread-safe and rd is shared by every profile running in parallel
+        static int NextRandom(int min, int max)
+        {
+            lock (rd) return rd.Next(min, max);
+        }
         /// <summary>
         /// 
         /// </summary>
         public virtual void Delay(int min, int max, CancellationToken cancellationToken = default)
         {
-            Delay(rd.Next(min, max), cancellationToken);
+            Delay(NextRandom(min, max), cancellationToken);
         }
         /// <summary>
         /// 
@@ -371,7 +376,7 @@ namespace TqkLibrary.SeleniumSupport
         /// <returns></returns>
         public virtual Task DelayAsync(int min, int max, CancellationToken cancellationToken = default)
         {
-            return DelayAsync(rd.Next(min, max), cancellationToken);
+            return DelayAsync(NextRandom(min, max), cancellationToken);
         }
 
 

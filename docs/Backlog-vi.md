@@ -1,10 +1,10 @@
 # Backlog
 
-### [Thấp] `Delay` đồng bộ chặn thread bằng sync-over-async, `Random` dùng chung không an toàn luồng
+### [Thấp] `Delay` đồng bộ chặn thread bằng sync-over-async
 
-- Vấn đề: `Delay(int)` gọi `DelayAsync(...).GetAwaiter().GetResult()`; `rd` là `static Random` dùng chung cho mọi profile chạy song song (Random không thread-safe, có thể trả về 0 mãi).
-- Vị trí: `TqkLibrary.SeleniumSupport/BaseChromeProfile.cs:322-352`.
-- Vì sao nên làm: dùng `Thread.Sleep`/`WaitHandle` cho bản đồng bộ, và khoá hoặc dùng `Random` riêng mỗi thread.
+- Vấn đề: `Delay(int)` gọi `DelayAsync(...).GetAwaiter().GetResult()`. (Phần `Random` dùng chung đã khoá, 2026-12-06.)
+- Vị trí: `TqkLibrary.SeleniumSupport/BaseChromeProfile.cs` (`Delay(int, CancellationToken)`).
+- Vì sao nên làm: đổi sang `Thread.Sleep`/`WaitHandle` sẽ bỏ qua override `DelayAsync` của lớp con (hành vi công khai) nên cần user quyết.
 - Ngày ghi: 2026-11-30.
 
 ### [Thấp] `GetFreePort` có đua TOCTOU và vòng lặp không giới hạn
