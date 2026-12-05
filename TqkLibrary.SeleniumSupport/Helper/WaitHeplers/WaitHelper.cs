@@ -20,9 +20,19 @@ namespace TqkLibrary.SeleniumSupport.Helper.WaitHeplers
         /// </summary>
         public int Delay { get; set; } = 500;
         /// <summary>
-        /// When timeout is less than or equal zero
+        /// Timeout (ms) used when a wait is given a timeout less than or equal zero. Must be greater than zero.
         /// </summary>
-        public int DefaultTimeout { get; set; } = 30000;
+        /// <exception cref="ArgumentOutOfRangeException">value is less than or equal zero</exception>
+        public int DefaultTimeout
+        {
+            get { return _defaultTimeout; }
+            set
+            {
+                if (value <= 0) throw new ArgumentOutOfRangeException(nameof(value), value, "DefaultTimeout must be greater than zero");
+                _defaultTimeout = value;
+            }
+        }
+        int _defaultTimeout = 30000;
         /// <summary>
         /// 
         /// </summary>
