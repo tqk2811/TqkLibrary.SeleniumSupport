@@ -1,8 +1,10 @@
 ﻿using System.IO.Compression;
 using OpenQA.Selenium.Chrome;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace TqkLibrary.SeleniumSupport
 {
@@ -20,14 +22,19 @@ namespace TqkLibrary.SeleniumSupport
             if (string.IsNullOrEmpty(path)) throw new ArgumentNullException(nameof(path));
             if (string.IsNullOrEmpty(host)) throw new ArgumentNullException(nameof(host));
             if (string.IsNullOrEmpty(port)) throw new ArgumentNullException(nameof(port));
+            //{port} is an unquoted number in background.js: only a valid port number may be injected
+            if (!ushort.TryParse(port, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out ushort portNumber) || portNumber == 0)
+                throw new ArgumentOutOfRangeException(nameof(port), port, "port must be a number in 1..65535");
             //if (string.IsNullOrEmpty(username)) throw new ArgumentNullException(nameof(username));
             //if (string.IsNullOrEmpty(password)) throw new ArgumentNullException(nameof(password));
 
-            string background_ = Resource.ProxyLogin_Ext_background
-                .Replace("{host}", EscapeJsString(host))
-                .Replace("{port}", port.ToString())
-                .Replace("{username}", EscapeJsString(username))
-                .Replace("{password}", EscapeJsString(password));
+            string background_ = ReplaceTokens(Resource.ProxyLogin_Ext_background, new Dictionary<string, string>()
+            {
+                { "host", EscapeJsString(host) },
+                { "port", portNumber.ToString(System.Globalization.CultureInfo.InvariantCulture) },
+                { "username", EscapeJsString(username) },
+                { "password", EscapeJsString(password) },
+            });
 
             if (isPacked)
             {
@@ -65,6 +72,14 @@ namespace TqkLibrary.SeleniumSupport
             string json = Newtonsoft.Json.JsonConvert.ToString(value ?? string.Empty);
             return json.Substring(1, json.Length - 2);
         }
+
+        static readonly Regex _tokenRegex = new Regex(@"\{(\w+)\}", RegexOptions.Compiled);
+        /// <summary>
+        /// Replace every {token} of <paramref name="template"/> in a single pass, so a value that itself
+        /// contains "{otherToken}" is never substituted again. Unknown tokens are kept as is.
+        /// </summary>
+        internal static string ReplaceTokens(string template, IReadOnlyDictionary<string, string> values)
+            => _tokenRegex.Replace(template, m => values.TryGetValue(m.Groups[1].Value, out string? value) ? value : m.Value);
 
         /// <summary>
         /// 

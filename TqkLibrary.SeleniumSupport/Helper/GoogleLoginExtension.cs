@@ -24,12 +24,14 @@ namespace TqkLibrary.SeleniumSupport
         /// <param name="intervalTime"></param>
         public static void GenerateExtension(string dirPath, string email, string pass, string recovery, int timeout = 60000, int intervalTime = 500)
         {
-            string inject_ = Resource.GoogleLogin_Ext_inject
-              .Replace("{email}", ProxyLoginExtension.EscapeJsString(email))
-              .Replace("{pass}", ProxyLoginExtension.EscapeJsString(pass))
-              .Replace("{recovery}", ProxyLoginExtension.EscapeJsString(recovery))
-              .Replace("{timeout}", timeout.ToString(System.Globalization.CultureInfo.InvariantCulture))
-              .Replace("{intervalTime}", intervalTime.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            string inject_ = ProxyLoginExtension.ReplaceTokens(Resource.GoogleLogin_Ext_inject, new Dictionary<string, string>()
+            {
+                { "email", ProxyLoginExtension.EscapeJsString(email) },
+                { "pass", ProxyLoginExtension.EscapeJsString(pass) },
+                { "recovery", ProxyLoginExtension.EscapeJsString(recovery) },
+                { "timeout", timeout.ToString(System.Globalization.CultureInfo.InvariantCulture) },
+                { "intervalTime", intervalTime.ToString(System.Globalization.CultureInfo.InvariantCulture) },
+            });
             if (Directory.Exists(dirPath)) try { Directory.Delete(dirPath, true); } catch { }
 
             var dirInfo = Directory.CreateDirectory(dirPath);
