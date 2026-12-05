@@ -1,12 +1,5 @@
 # Backlog
 
-### [Vừa] `TabSwitch.Dispose` đóng tab hiện tại thay vì tab nó mở
-
-- Vấn đề: `Dispose` chạy `window.close()` trên tab ĐANG được chọn, không kiểm có phải `NewWindowHandle` không. Code bên trong `using` lỡ chuyển sang tab khác thì tab đó bị đóng nhầm; biến `current` đọc xong không dùng. Nếu `SwitchTo().Window(OldWindowHandle)` ném (tab cũ đã đóng) thì exception thoát ra từ `Dispose`.
-- Vị trí: `TqkLibrary.SeleniumSupport/TabSwitch.cs:92-110`.
-- Vì sao nên làm: chuyển về `NewWindowHandle` rồi mới close, và nuốt `NoSuchWindowException` khi quay về tab cũ.
-- Ngày ghi: 2026-11-30.
-
 ### [Thấp] `Delay` đồng bộ chặn thread bằng sync-over-async, `Random` dùng chung không an toàn luồng
 
 - Vấn đề: `Delay(int)` gọi `DelayAsync(...).GetAwaiter().GetResult()`; `rd` là `static Random` dùng chung cho mọi profile chạy song song (Random không thread-safe, có thể trả về 0 mãi).

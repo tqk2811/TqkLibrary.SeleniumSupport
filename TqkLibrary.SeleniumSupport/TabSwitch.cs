@@ -91,21 +91,29 @@ namespace TqkLibrary.SeleniumSupport
         /// </summary>
         public void Dispose()
         {
-            try
+            //only close the tab this instance opened/selected, never whatever tab is current now
+            if (IsCloseTab && !string.IsNullOrWhiteSpace(NewWindowHandle) && NewWindowHandle != OldWindowHandle)
             {
-                string current = this._webDriver.CurrentWindowHandle;
-                if (IsCloseTab)
+                try
                 {
+                    this._webDriver.SwitchTo().Window(NewWindowHandle!);
                     _webDriver.ExecuteScript("window.close();");
                 }
-            }
-            catch (NoSuchWindowException)
-            {
-                //in some case window auto close
+                catch (NoSuchWindowException)
+                {
+                    //in some case window auto close
+                }
             }
             if (!string.IsNullOrWhiteSpace(OldWindowHandle))
             {
-                this._webDriver.SwitchTo().Window(OldWindowHandle!);
+                try
+                {
+                    this._webDriver.SwitchTo().Window(OldWindowHandle!);
+                }
+                catch (NoSuchWindowException)
+                {
+                    //old tab was closed meanwhile
+                }
             }
         }
     }
