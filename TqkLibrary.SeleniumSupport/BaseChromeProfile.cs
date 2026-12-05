@@ -275,6 +275,19 @@ namespace TqkLibrary.SeleniumSupport
             }
         }
 
+        const int _closeWaitMilliseconds = 5000;
+
+        /// <returns>true if <paramref name="task"/> completed within the timeout and before cancellation</returns>
+        static async Task<bool> WaitTaskAsync(Task task, int milliseconds, CancellationToken cancellationToken)
+        {
+            if (task.IsCompleted) return true;
+            using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            Task delay = Task.Delay(milliseconds, cts.Token);
+            Task done = await Task.WhenAny(task, delay).ConfigureAwait(false);
+            cts.Cancel();
+            return done == task;
+        }
+
         private void Process_Exited(object? sender, EventArgs e)
         {
             //CloseChromeAsync may already have detached this process; do not dispose: the caller of OpenChromeWithoutSelenium owns it
@@ -306,23 +319,28 @@ namespace TqkLibrary.SeleniumSupport
                 if (process is not null)
                 {
                     //not disposed here: the caller of OpenChromeWithoutSelenium owns the process
+                    TaskCompletionSource<object?> exited = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    EventHandler onExited = (s, e) => exited.TrySetResult(null);
+                    process.Exited += onExited;
+                    try
                     {
-                        if (!process.HasExited)
+                        if (!IsProcessAlive(process)) exited.TrySetResult(null);
+                        if (!exited.Task.IsCompleted)
                         {
                             //soft close first, kill if it does not exit within 5s (or on cancel)
                             try { RequestCloseProcessWindows(process); } catch { }
-                            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                            timeout.CancelAfter(5000);
-                            using var register = timeout.Token.Register(() => { try { process.Kill(); } catch { } });
-#if NET5_0_OR_GREATER
-                            await process.WaitForExitAsync().ConfigureAwait(false);
-#else
-                            TaskCompletionSource<object?> tcs = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
-                            process.Exited += (s, e) => tcs.TrySetResult(null);
-                            if (process.HasExited) tcs.TrySetResult(null);
-                            await tcs.Task.ConfigureAwait(false);
-#endif
+                            if (!await WaitTaskAsync(exited.Task, _closeWaitMilliseconds, cancellationToken).ConfigureAwait(false))
+                            {
+                                try { process.Kill(); } catch { }
+                                //bounded wait after kill: Kill may fail (access denied...) and the process may never exit
+                                if (!await WaitTaskAsync(exited.Task, _closeWaitMilliseconds, cancellationToken).ConfigureAwait(false))
+                                    cancellationToken.ThrowIfCancellationRequested();//otherwise give up waiting silently
+                            }
                         }
+                    }
+                    finally
+                    {
+                        process.Exited -= onExited;
                     }
                 }
                 else
