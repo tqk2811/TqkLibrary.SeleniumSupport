@@ -48,6 +48,7 @@ namespace TqkLibrary.SeleniumSupport
             if (!Version.TryParse(versionString, out Version? version))
                 throw new InvalidOperationException($"invalid version '{versionString}'");
 
+            Directory.CreateDirectory(folderLocation);
             string[] dirs = Directory.GetDirectories(folderLocation, $"{version.Major}.{version.Minor}.{version.Build}.*");
             string? targetDir = dirs.FirstOrDefault(x => File.Exists(Path.Combine(x, ChromeDriverFileName)));
 
@@ -143,8 +144,14 @@ namespace TqkLibrary.SeleniumSupport
             process.StartInfo.UseShellExecute = false;
             process.StartInfo.CreateNoWindow = true;
             process.Start();
-            string output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit();
+            //read async so a hung browser cannot block forever
+            Task<string> readTask = process.StandardOutput.ReadToEndAsync();
+            if (!process.WaitForExit(30000) || !readTask.Wait(5000))
+            {
+                try { process.Kill(); } catch { }
+                throw new TimeoutException($"'{chromePath} --version' did not exit in time");
+            }
+            string output = readTask.Result;
 
             Match match = Regex.Match(output, @"\d+\.\d+\.\d+\.\d+");
             if (!match.Success) match = Regex.Match(output, @"\d+\.\d+\.\d+");
@@ -219,7 +226,8 @@ namespace TqkLibrary.SeleniumSupport
             {
                 using HttpRequestMessage httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json");
                 using HttpResponseMessage httpResponseMessage = await httpClient.SendAsync(httpRequestMessage, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false);
-                string json = await httpResponseMessage.EnsureSuccessStatusCode().Content.ReadAsStringAsync();
+                string json = await httpResponseMessage.EnsureSuccessStatusCode().Content.ReadAsStringAsync().ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
                 knownGood = JsonConvert.DeserializeObject<KnownGoodVersionsWithDownloads>(json);
             }
 
@@ -260,7 +268,7 @@ namespace TqkLibrary.SeleniumSupport
 
             using HttpRequestMessage httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, urlToPathLocation);
             using HttpResponseMessage httpResponseMessage = await httpClient.SendAsync(httpRequestMessage, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false);
-            html = await httpResponseMessage.EnsureSuccessStatusCode().Content.ReadAsStringAsync();
+            html = (await httpResponseMessage.EnsureSuccessStatusCode().Content.ReadAsStringAsync().ConfigureAwait(false)).Trim();
             string oldPlatform = IsWindows ? "win32" : (IsMacOS ? "mac64" : "linux64");
             return $"https://chromedriver.storage.googleapis.com/{html}/chromedriver_{oldPlatform}.zip";
         }

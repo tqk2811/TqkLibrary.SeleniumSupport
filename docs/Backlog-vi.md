@@ -7,13 +7,6 @@
 - Vì sao nên làm: đổi sang `Thread.Sleep`/`WaitHandle` sẽ bỏ qua override `DelayAsync` của lớp con (hành vi công khai) nên cần user quyết.
 - Ngày ghi: 2026-11-30.
 
-### [Thấp] `ChromeDriverUpdater` chưa chặt chẽ
-
-- Vấn đề: `Directory.GetDirectories(folderLocation, ...)` ném `DirectoryNotFoundException` nếu thư mục chưa tồn tại (chưa tạo trước); `ReadAsStringAsync()` không nhận `cancellationToken`; `GetChromeVersionString` trên Linux/macOS `WaitForExit()` không timeout.
-- Vị trí: `TqkLibrary.SeleniumSupport/Helper/ChromeDriverUpdater.cs:51`, `:222`, `:263`, `:146-147`.
-- Vì sao nên làm: lần chạy đầu trên máy mới lỗi ngay; huỷ không có tác dụng ở bước đọc JSON.
-- Ngày ghi: 2026-11-30.
-
 ### [Thấp] `DefaultChromeOptions` tắt mặc định các cơ chế bảo mật
 
 - Vấn đề: tuỳ chọn mặc định bật `--disable-web-security`, `--ignore-certificate-errors`, `--allow-running-insecure-content`, `--no-sandbox`; profile dùng tài khoản thật thì mọi lỗi chứng chỉ/MITM bị bỏ qua âm thầm.
