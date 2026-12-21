@@ -19,7 +19,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\TqkLibrary.SeleniumSupport\TqkLibrary.SeleniumSupport.csproj" />
-		<PackageReference Include="TqkLibrary.WinApi" Version="1.0.2" />
+		<PackageReference Include="TqkLibrary.WinApi" Version="1.0.5" />
 	</ItemGroup>
 
 </Project>
